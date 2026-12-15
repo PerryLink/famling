@@ -1,5 +1,7 @@
 # CREDITS（署名与致谢）· 草案
 
+> **2026-11-18 公开导出边界（本仓当前状态）**：本公开导出已按清理方案 A 移除全部预生成 TTS 音频（42 WAV + manifest）、游戏内容包（`packs/`）、DLC 校验链（`native/dlc-verify`）与未使用 kernel 模块；本导出**不随包分发任何音频 / DLC / 游戏基座**。下文历史统计（18/42 WAV、baked pack、随包授权等）保留作私有 mono-repo 的历史记录，**不代表本公开导出当前内容**；音频再分发条款仍为 TBD。
+
 > **状态：DRAFT（草案）— 待用户（PerryLink）+ 律师确认。** 快照：2026-11-15。
 > 本文件不是法律意见；许可条款以 `LICENSE`（代码，现状 PolyForm Noncommercial 1.0.0）、
 > `LICENSE-ART`（Orca OC/桌宠美术，CC BY-NC-SA 4.0；用户 2026-11-16 决定，律师暂缓）、`THIRD-PARTY.md`（第三方）为准。
@@ -81,7 +83,7 @@
 | Orca 蓝虎鲸调色版 | `<private-path>\blue-orca\`（仓外） | 本地确定性调色（`blue_orca_grade.py`，无新 AI 调用） | 同上（改编产物） | 同上 |
 | 桌宠占位 CharacterPack（cat/dog/pearl） | `public/assets/pet/*-placeholder/`（tracked，108 PNG） | `scripts/placehold.py` 确定性渲染（无图像模型） | 本项目占位素材（placeholder-only，非最终美术） | 可随开发版；发布前替换/标注 |
 | 星露谷式头像/场景占位 | `art/_placeholder/`（gitignored） | `scripts/placehold.py` | 内部占位 | 不发布 |
-| TTS 语音 pilot（18 个 WAV） | `public/assets/voice/pet/*.wav`（tracked；1,588,632 B） | **DeepSeek TTS API，voice `stella`**，2026-11-14 | 第三方服务输出；条款待上游确认（`THIRD-PARTY.md` §2） | **开发占位，非最终语音**；商用/再分发前需确认条款 |
+| TTS 语音 pilot（历史 18→42 WAV；**公开导出已移除，不随包**） | （私有仓历史路径 `public/assets/voice/pet/*.wav`，本公开仓不含音频） | **DeepSeek TTS API，voice `stella`**，2026-11-14 | 第三方服务输出；条款待上游确认（`THIRD-PARTY.md` §2） | **开发占位，非最终语音**；商用/再分发前需确认条款 |
 | 应用截图 | `docs/assets/*.png`（20 张）、`docs/look-test/*.png` | 本项目自建应用截图（Chrome/Electron/Tauri headless） | 项目自有（随代码/文档许可；代码层为 PolyForm NC） | 可（不含敏感信息/第三方图） |
 | 风格板/contact sheet | `art/_style/refs/*.png` | 本项目占位脚本生成 | 项目自有 | 可（占位标注） |
 | 贴图调色板 | `art/_style/palettes/*.hex` | 本项目自有 | 颜色本身不受版权保护 | 可（对外勿称 “DSH 蓝”，改称 orca blue/ocean blue） |

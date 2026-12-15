@@ -4,7 +4,7 @@
 > 本文把 [TAKEDOWN-AND-REPORTING](/legal/TAKEDOWN.md)（DRAFT，法律背景/通知—反通知文本待律师）中的流程部分提升为**可直接执行的应用内/人工流程**：它不再是占位草案，但**不是法律承诺**，也不是律师意见/合规认证；律师复核仍未完成。
 > **没有自动处理、自动下架、自动恢复，也不会自动上传。** 所有判断与处置由人工完成；文中时限是**内部目标（best effort，非合同义务）**，可以因材料、复核、假期、法律意见或平台程序而延长；**法定/监管/平台期限与程序优先于本文**。
 > 适用：本项目官方发布物、官方渠道、随包分发的 DLC/角色包/内容包，以及“他人以本项目名义侵权/违规”的官方内容处置。第三方平台上的他人内容由该平台治理，本项目只能转交/协助，不能代替平台下架。
-> 相关：[CONTENT-POLICY](/legal/CONTENT-POLICY.md) · [LEGAL-BASELINE](/legal/LEGAL-BASELINE.md) · [DLC-AND-PLUGIN-TERMS](/legal/DLC-TERMS.md) · [PRIVACY](/legal/PRIVACY.md) · [APPROVALS](/legal/APPROVALS.md) · [LAWYER-REVIEW-CHECKLIST-2026-11-19](/legal/LAWYER-REVIEW-CHECKLIST-2026-11-19.md)。
+> 相关：[CONTENT-POLICY](/legal/CONTENT-POLICY.md) · [LEGAL-BASELINE](/legal/LEGAL-BASELINE.md) · [DLC-AND-PLUGIN-TERMS](/legal/DLC-TERMS.md) · [PRIVACY](/legal/PRIVACY.md) · [APPROVALS](/legal/APPROVALS.md) · LAWYER-REVIEW-CHECKLIST-2026-11-19。
 
 ## 1. 受理范围
 
@@ -124,7 +124,7 @@
 - [TAKEDOWN-AND-REPORTING](/legal/TAKEDOWN.md) 仍是 **DRAFT** 的法律背景/通知—反通知文本，待用户 + 律师复核；本文不改变其法律性质，也不声称任何法定义务已履行或已获律师批准。
 - 本文是**运营流程**：可用的应用内入口、人工处理步骤、最佳努力时限与沟通方式；它**不是**法律意见、不是合规认证、不是对处理结果的承诺。
 - 若本文与法律/监管/平台规则或上位许可文本冲突，以法律/监管/平台/上位文本为准，并尽快修订本文。
-- 未完成事项（律师复核、跨境代理/DMCA 对照、保留期限、证据标准、[APPROVALS](/legal/APPROVALS.md) 签署）见 [LAWYER-REVIEW-CHECKLIST-2026-11-19](/legal/LAWYER-REVIEW-CHECKLIST-2026-11-19.md)，不在本文伪造为已完成。
+- 未完成事项（律师复核、跨境代理/DMCA 对照、保留期限、证据标准、[APPROVALS](/legal/APPROVALS.md) 签署）见 LAWYER-REVIEW-CHECKLIST-2026-11-19，不在本文伪造为已完成。
 
 ## 11. 变更记录
 

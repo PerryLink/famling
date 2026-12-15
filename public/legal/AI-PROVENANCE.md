@@ -1,11 +1,11 @@
 # AI-PROVENANCE（AI 生成调用链与证据）· 草案
 
+> **2026-11-18 公开导出边界（本仓当前状态）**：本公开导出已按清理方案 A 移除全部预生成 TTS 音频（42 WAV + manifest）、游戏内容包（`packs/`）、DLC 校验链（`native/dlc-verify`）与未使用 kernel 模块；本导出**不随包分发任何音频 / DLC / 游戏基座**。下文历史统计（18/42 WAV、baked pack、随包授权等）保留作私有 mono-repo 的历史记录，**不代表本公开导出当前内容**；音频再分发条款仍为 TBD。
+
 > **状态：DRAFT（草案）— 待用户（PerryLink）+ 律师确认。** 快照：2026-11-15。
 > 本文件不是法律意见；它汇总**已有的生成元数据**，供 AI 披露、可版权性证据、相似度审查与许可证登记使用。
 > 不包含 API key / 凭据 / 账号 token。相关文件：`LICENSE-ART`、`CREDITS.md`、`THIRD-PARTY.md`、`docs/LEGAL-STATUS-2026-11-15.md`。
 > **2026-11-17 更新**：TTS baked pack 随包授权 + manifest v2 逐文件元数据见 §10；pack 现为 42 个 WAV（21 `stella` + 21 `tide`，双预设 available），代码/文档集成工作**未调用任何 API**（WAV 由用户此前用自己账号生成）；其余图像链快照仍为 2026-11-15。
-> **2026-11-20 更新**：`public/assets/pet/anim/dog/**` 确定性占位动画包已登记（§11；`ai.status=none`，无 API/模型/网络，仍为 placeholder-only）；`public/characters/pet-dog/character.json` 的 `meta.artPack` 已从 v7 修正为 v11，并记录 66/68 唯一帧 alias 裁定。
-> **2026-11-21 更新（idle/blink pass）**：dog → **v12**（70 帧 / 68 unique），cat → **artPack v0.2**（74 帧 / 74 unique）；确定性管线未变（Python + Pillow，无模型 / 无 API / 无 seed，`ai.status=none`），只是帧表与帧数变化；§11.1 / §11.3 的 SHA-256 与字节数已按本次重生成结果复算。
 
 ## 0. 证据来源（本机只读核对，2026-11-15）
 
@@ -118,7 +118,7 @@ note（脚本通用）  "AI draft for internal evaluation only; not final art; r
 - Pearl prompt 文本部分保存在 `gen-config.json`（如 `phase-a` / `phase-b` / `phase-a-128*` 的完整 prompt）；Orca prompt 文本**未见落盘**（只有 sha/字符数，见 §5 缺口）。
 - 输出 sha 与本地 `ai-drafts/*.png` 同样全部 MATCH；文件在 gitignored 目录。
 
-## 4. 语音（TTS）生成链 — 非图像，内部占位
+## 4. 语音（TTS）生成链 — 非图像，内部占位（**2026-11-18：公开导出已移除全部 WAV/manifest**）
 
 | 项 | 值 |
 |---|---|
@@ -237,7 +237,6 @@ sha256sum public/assets/voice/pet/*.wav
 | 2026-11-15 | 首版草案：汇总 Orca 19 条 + Pearl 5 条 + TTS 18 文件；记录校验/成本/缺口与新增模板 | draft；待用户 + 律师确认 |
 | 2026-11-17 | TTS 18 WAV 转 baked pack 随包（用户授权）；manifest v2 逐文件元数据 + `scripts/bake-voice.mjs`；tide 保持 planned/不伪造；本次零 API 调用 | draft；上游条款/再分发 TBD，未律师审核 |
 | 2026-11-17 | 资产口径更新：baked pack 扩为 **42 WAV（21 stella + 21 tide）**，双预设 available、tide 在 `tide/`；运行时按 voice 选包且缓存键含 voice；构建/法务 guard 校验 42 行/双 available/跨音色不重用；本次集成零 API 调用 | draft；tide 实际账单/上游条款仍 TBD，未律师审核 |
-| 2026-11-20 | 登记 `public/assets/pet/anim/dog/**` 确定性占位动画包（§11）：v11、68 帧 / 66 唯一 SHA-256、2 组 alias、`ai.status=none`、生成器与复验命令；`character.json` meta 从 v7 修正为 v11 | draft；仍 placeholder-only，未律师审核 |
 
 > 本文件是草案，不是法律意见；所有成本/条款以供应商账单与官方文本为准。
 
@@ -355,65 +354,11 @@ npx tsc --noEmit && npm test && npm run build
 node scripts/legal-check.mjs                # WARN-ONLY；dist baked pack 42 行通过 voice gate
 ```
 
-## 11. 2026-11-20 确定性像素动画包（dog / cat；`ai.status=none`）
+## 11. 2026-11-22 像素美术重制（final art）
 
-> 本节登记 `public/assets/pet/anim/**` 的 dog 与 cat 两个完整条目（human 待补）。**没有调用任何图像 / TTS / ASR API，没有模型、没有网络、没有 seed**；dog 70 / cat 74 / human 68 帧全部由本机 Python + Pillow 确定性绘制，因此 `ai.status=none`、`final=false`、`placeholder=true`。**仍是 placeholder-only，不得当 final 发布。**
->
-> 2026-11-21 P0 idle/blink pass：dog 68→70、cat 72→74 帧（cat/dog idle 6→8 帧；cat blink 12→4 fps、dog 12→8 fps），帧像素重绘后由同一确定性管线生成；本表 SHA-256 / 字节数为本次重算值。插件 chunk 尚未重嵌入（见 §11.3 跨仓消费）。
-
-### 11.1 金毛（dog，v11）
-
-| 项 | 值 |
-|---|---|
-| 资产 | `public/assets/pet/anim/dog/`：70 PNG + `manifest.json`，共 122,874 B（≈120.0 KiB） |
-| 生成器（包壳/调色板/调度） | `scripts/gen-pet-anim-frames.py`，SHA-256 `48afa2baaee17f4b3601b1005d4225930e18323ff58cfe9414a4bf18c9a4608e`（2026-11-21 复算） |
-| 生成器（金毛绘制几何） | `scripts/dog_golden5.py`，SHA-256 `299c03906cf67e346a595c50d7c061ac990ebe1117d82cd7cfb80bd43f0f76c3`（2026-11-21 复算） |
-| 运行环境 | Python 3.12.3 + Pillow 13.0.0 + numpy 2.5.4（本机实测）；无网络 / 无模型 / 无 API key / 无 seed |
-| 版本 | **v12**（2026-11-21 idle pass）：v11 风格化短腿 + 哑光砖红项圈（`#a63d35`）+ 羽状尾；idle 6→8 帧（呼吸 body_dy ±2、耳抖 2px、尾尖 3px、1px 头偏）、blink 12→8 fps（3 帧 375ms）；12 clip / 70 帧 / 96×96 / 地线 y=89 |
-| 元数据 | `public/characters/pet-dog/character.json`：`meta.artPack = pet.dog.anim.placeholder@v12`，`meta.frameCount=70`，`meta.uniqueFrameCount=68`，`meta.artStatus=placeholder`，`ai.status=none`；SHA-256 `5398fc82537a9b4cd8e1d5195e7be1f454c46df4ebc86d47d42a35896877a278`（3,212 B） |
-| 唯一帧 / alias | 70 个 PNG 中 **68 个唯一 SHA-256**；两组跨 clip 同字节帧（`scratch/scratch_00.png = chase_tail/chase_tail_05.png`、`scratch/scratch_05.png = stand_wag/stand_wag_05.png`；idle 新增帧不参与）裁定为 **alias（保留文件，不删 / 不重画）**，记录在 `character.json.meta.duplicateFrames`；由 `tests/pet-anim-dog-asset-hygiene.test.ts` 对照磁盘哈希锁定 |
-| manifest SHA-256 | `8f78bab121e6f75602f3ba011e752f591101b1f35df6698f0e2e872517394f8d`（8,747 B；生成器产物，未手改） |
-| 许可 | **placeholder-only**（商用未授权），2026-11-20 登记于 `ASSET-LICENSES.md` 同名节；分发按 `LICENSE-ART` |
-| 未生成 | 2026-11-21 idle pass 只重绘/新增 idle 帧（idle_01..07 重绘 + idle_06/07 新增）并重生成 manifest，**未调用任何图像模型 / API**；无 AI 调用链 / 费用 / seed 可记（非 AI 生成） |
-
-### 11.2 复验命令
-
-```bash
-python3 scripts/gen-pet-anim-frames.py --only dog --check        # 生成器字节级复验（须 exit 0）
-node --import tsx --test tests/pet-anim-dog-asset-hygiene.test.ts  # 元数据 / alias / 登记门禁
-node --import tsx --test tests/pet-anim.test.ts                   # 70 帧 / 12 clip / 硬 alpha / 地线等契约
-node --import tsx --test tests/pet-anim-idle-motion.test.ts       # 8 帧 idle 次级运动（>=2 art px）门禁
-node scripts/pet-72px-preview.mjs                                 # 72px 可读性量尺（advisory）
-```
-
-### 11.3 布偶猫（cat，同配色 blue bicolor Ragdoll）
-
-| 项 | 值 |
-|---|---|
-| 资产 | `public/assets/pet/anim/cat/`：74 PNG + `manifest.json`，共 149,973 B（≈146.5 KiB），另 `public/characters/pet-cat/{character,behavior,regions}.json` |
-| 生成器（包壳 / 调色板 / 调度） | `scripts/gen-cat-anim.py`，SHA-256 `59aacc8f6f6fe92215c93ab4bf468cf06a1d96fe80f51a6cb0a174565489f55a`（2026-11-21 复算） |
-| 渲染器（布偶直长毛几何） | `scripts/cat_selkirk.py`，SHA-256 `ee0f603b6d97257f0d8c37793dff83e3c199436b4ca4f8846b7af2070d5134a9`（2026-11-21 复算；**文件名为历史遗留**；task-149 已把内容从卷毛渲染改为布偶直长毛渲染，删 `curl_puff` / `ringlet`；本次新增 8 帧 idle 表与 1px 眼扫视参数） |
-| 运行环境 | Python 3.12.3 + Pillow 13.0.0 + numpy 2.5.4（本机实测）；无网络 / 无模型 / 无 API key / 无 seed |
-| 版本 | **artPack v0.2（2026-11-21 idle pass）**：同配色 blue bicolor 布偶猫（16 个 palette hex 与旧包逐字节相同，palette id `cat-ragdoll-anim@0.1`）：白底丝滑直长毛 + 冷灰蓝连帽 / 面罩 / 耳 / 羽状尾 + v10 白 blaze，产品化短腿保留；idle 6→8 帧（body_dy ±2 呼吸、耳抖 2px、尾尖 3px、1px 眼扫视）、慢眨眼 12→4 fps（3 帧 750ms，闭眼帧 250ms）；12 clip / 74 帧 / 96×96 / 地线 y=89 / anchor 48,96 不变 |
-| 元数据 | `public/characters/pet-cat/character.json`：`meta.artPack = pet.cat.anim.placeholder@v0.2`，`meta.artStatus=placeholder`，`ai.status=none`；SHA-256 `00bd937dd4e4533a03a9418ea3b0cb169106de94ffa37d0e97e59cbd5216ab48`（2,266 B） |
-| 唯一帧 / alias | 74 个 PNG **74/74 唯一 SHA-256**（无跨 clip 同字节 alias；idle 新增 2 帧后仍无重复） |
-| manifest SHA-256 | `a8ccb91f6c693e10581e74c19644f42f8ffbf2ec1da4d59a7778ae62b2e53240`（9,146 B；生成器产物，未手改） |
-| 行为 / 区域单源 | `src/pet/anim/interactions/cat.json` → `public/characters/pet-cat/{behavior,regions}.json`（确定性生成；本次洗脸台词改为「长毛不好梳」，regions SHA-256 `965e12d4488f496fa747802c8c048187566d889452b0b605b1fd729cdfeca913`） |
-| 跨仓消费 | dsh-famling **0.10.12**（本次未改插件）：已嵌入的 cat 帧仍是旧的 72 帧；**待 lead 统一 re-embed** 为 cat 74 / dog 70（总帧数 208→212）并重算 chunk / 首帧预算与 README 实测值。桌面仓本次只改了 96px 源帧与 manifest |
-| 许可 | **placeholder-only**（商用未授权），2026-11-20 登记于 `ASSET-LICENSES.md` 同名节；分发按 `LICENSE-ART` |
-| 未生成 | 2026-11-21 idle pass **未调用任何图像 / TTS / ASR API、未使用生成模型**；idle 帧由确定性 Python 渲染器重绘、慢眨眼只改 manifest 帧时长；无 AI 调用链 / 费用 / seed 可记（非 AI 生成） |
-
-### 11.4 复验命令（cat）
-
-```bash
-python3 scripts/gen-cat-anim.py --check                            # 72 帧生成器字节级复验（须 exit 0）
-node scripts/gen-character-interactions.mjs --check                # behavior/regions 单源漂移门禁
-node --import tsx --test tests/pet-anim-cat.test.ts                # 72 帧 / 12 clip / 16 色 / silky 指标
-node --import tsx --test tests/character-interactions-single-source.test.ts
-# 插件侧（sibling checkout）
-cd ../plugins/dsh-famling && npm run check && npm run verify && npm test
-```
-
-### 11.5 human（同管线，待任务登记）
-
-`public/assets/pet/anim/human/`（68 帧；`scripts/gen-human-anim.py` + Tinglan 渲染器）同属确定性占位管线，`ai.status=none` / placeholder-only。human 的逐包登记需在其任务补齐，补齐前不得宣称 final 或 AI 生成。
+- **范围**：`public/assets/pet/anim/{human,cat,dog}` 全量替换（368 帧 / 75 clip 源集，含 12-tag 兼容别名）；角色 `character.json` license/ai/meta 更新。
+- **生成链**：本地 ComfyUI + MiniMax-H3-Image（int8 DiT + qwen3vl_32b TE + VAE，RTX 5090 D v2 24GB）；母版 human `master_v7`（owner 选 A），cat/dog `master_v2`；派生与后处理为确定性 Pillow/numpy 脚本（`work/rig` + `work/tools`，随交付 release 提供）。
+- **证据**：交付包内 368 帧 SHA256/manifest、validator 报告、一致性/伪影/循环接缝审计、`art-targets-v2.json`（465 条）；release `art-delivery-2026-11-22` 提供 zip 与校验和。
+- **验证**：`node --import tsx scripts/validate-character.mjs public/characters/{pet-cat,pet-dog,pet-tinglan-anim} --json --strict` → ok=true / 0 errors / 0 warnings（2026-11-22 本机）。
+- **披露**：美术为 AI 生成底稿 + 人工脚本精修（不是纯手绘）；**模型许可未核实**；新美术按 CC BY-NC-SA 4.0 分发。
+- **UI**：97 文件已交付但本仓 UI manifest 尚未再生，UI 替换与 manifest 更新列为后续单独提交。
