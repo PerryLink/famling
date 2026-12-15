@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.5] — 2026-12-15
+
+### Fixed
+
+- Tray "退出" now asks the pet page to save through the existing `pet://exit-requested`
+  listener instead of calling `app.exit(0)` immediately, with a 4 s fallback when the
+  page cannot respond. The `quit_app` command completes the save-then-quit path.
+- Register every command the renderer invokes: the content/settings window,
+  `reset_pet_window`, the host-consent record/revoke/status and voice-consent commands,
+  and `quit_app`. `market_fetch` reports a structured internal error until a market
+  catalog service exists instead of failing as an unknown command.
+- Release publishing is idempotent (`gh release view` before `create`/`upload --clobber`),
+  and the portable ZIP now carries the CREDITS / THIRD-PARTY / AI-PROVENANCE files that
+  NOTICE requires.
+- Microphone permission matching includes the default `main` window label.
+
+### Changed
+
+- README / STATUS now point at the 0.2.5 unsigned research release. No pet-art frames
+  change in this release; the art remains pinned to the final-art set.
+
 ## [0.2.4] — 2026-11-26
 
 ### Added
