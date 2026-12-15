@@ -29,6 +29,9 @@ jobs:
           npm run typecheck
           npm run build
 
+      - name: Check Tauri command registration
+        run: npm run check:tauri-commands
+
       - name: Validate built-in character packs (FCI --strict)
         run: |
           npm run validate:character -- public/characters/pet-tinglan-anim --strict
@@ -71,9 +74,26 @@ jobs:
             (Join-Path $root 'LICENSE'),
             (Join-Path $root 'LICENSE-ART'),
             (Join-Path $root 'NOTICE'),
+            (Join-Path $root 'LICENSE-COMMERCIAL.md'),
+            (Join-Path $root 'DECLARATIONS.md'),
+            (Join-Path $root 'CREDITS.md'),
+            (Join-Path $root 'THIRD-PARTY.md'),
+            (Join-Path $root 'AI-PROVENANCE.md'),
             (Join-Path $root 'docs\ART-REBUILD-2026-11-22.md')
           )
-          Compress-Archive -Path $zipInputs -DestinationPath (Join-Path $out $zipName) -Force
+          $zipPath = Join-Path $out $zipName
+          Compress-Archive -Path $zipInputs -DestinationPath $zipPath -Force
+          # NOTICE §5 requires the distribution package to carry these files.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+            foreach ($required in @('LICENSE', 'LICENSE-ART', 'NOTICE', 'CREDITS.md', 'THIRD-PARTY.md', 'AI-PROVENANCE.md', 'DECLARATIONS.md', 'LICENSE-COMMERCIAL.md')) {
+              if ($entries -notcontains $required) { throw "portable zip missing required licence file: $required" }
+            }
+          } finally {
+            $zip.Dispose()
+          }
 
           $nodeVersion = node --version
           $rustVersion = rustc --version
@@ -123,22 +143,34 @@ jobs:
           path: out/release/**
           if-no-files-found: error
 
-      - name: Create unsigned Release
+      - name: Create or update unsigned Release
         if: startsWith(github.ref, 'refs/tags/famling-pet-v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = @'
-          Famling pet-only Windows release 0.2.4 (UNSIGNED, approval-ready candidate).
+          $ver = node -p "require('./package.json').version"
+          if ($env:RELEASE_TAG -ne "famling-pet-v$ver") { throw "release tag $($env:RELEASE_TAG) does not match package version $ver" }
+          $notes = @"
+          Famling pet-only Windows release $ver (UNSIGNED, approval-ready candidate).
 
           - Public pet-only export; desktop app is a 480x336 transparent always-on-top window.
           - Experimental native Win32 pet renderer included; opt-in via --pet-renderer=native; web remains default.
-          - Pet art is pinned to the 0.2.3 final-art set in this release; no new art frames are shipped.
           - Build is unsigned: no Authenticode certificate, no signing step, no signing secrets. Windows SmartScreen will warn; use 'More info -> Run anyway' after verifying SHA256SUMS.txt.
           - Artifacts include SHA256SUMS.txt + BUILD-INFO.txt; verify assets before running.
           - No auto-updater, no store listing, no DLC/market server.
           - Code PolyForm Noncommercial 1.0.0; art CC BY-NC-SA 4.0; AI model license UNVERIFIED (see LICENSES.md). Research prototype only; not an emotional-companion product.
-          '@
+          - See CHANGELOG.md for what changed in this release.
+          "@
           $fileArgs = Get-ChildItem $env:RELEASE_DIR -File | ForEach-Object { $_.FullName }
-          gh release create $env:RELEASE_TAG @fileArgs --title $env:RELEASE_TAG --notes $notes --repo $env:GITHUB_REPOSITORY
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json tagName 2>$null | Out-Null
+          $releaseExists = ($LASTEXITCODE -eq 0)
+          if ($releaseExists) {
+            gh release upload $env:RELEASE_TAG @fileArgs --clobber --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed' }
+            gh release edit $env:RELEASE_TAG --title $env:RELEASE_TAG --notes $notes --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'gh release edit failed' }
+          } else {
+            gh release create $env:RELEASE_TAG @fileArgs --title $env:RELEASE_TAG --notes $notes --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+          }

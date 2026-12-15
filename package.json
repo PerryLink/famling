@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "check:tauri-commands": "node scripts/check-tauri-commands.mjs",
     "validate:character": "node --import tsx scripts/validate-character.mjs"
   },
   "dependencies": {

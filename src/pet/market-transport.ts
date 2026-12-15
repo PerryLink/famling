@@ -32,6 +32,12 @@
  * no loopback/private/link-local/reserved targets, GET only, no custom
  * Authorization/Cookie, at most 3 same-host redirects, 8 s total budget, and a
  * response body hard cap of 64 MiB.
+ *
+ * Public pet-only host status: the `market_fetch` command is registered but
+ * always rejects with a structured `internal-error` because this export has no
+ * market server or signed catalog. The module is not imported by the pet
+ * production bundle; when wired, callers fail closed with
+ * `transport-unavailable` / `internal-error` and perform zero requests.
  */
 
 /** Tauri command name registered in app/tauri/src-tauri/src/main.rs. */

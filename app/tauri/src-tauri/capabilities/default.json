@@ -3,7 +3,9 @@
   "identifier": "default",
   "description": "Default capability for the app windows. Includes the pet-window contract permissions (size/always-on-top/ignore-cursor/show/hide/resizable) required by docs/DESKTOP-PET-UX-2026-11-16.md; creation-time flags live in tauri.conf.json + main.rs so capabilities only gate later runtime calls.",
   "windows": [
-    "main"
+    "main",
+    "pet",
+    "content"
   ],
   "permissions": [
     "core:default",

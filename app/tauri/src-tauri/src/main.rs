@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 mod secret;
 mod voice;
@@ -201,7 +201,7 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => recall_pet_window(app),
-            "quit" => app.exit(0),
+            "quit" => request_pet_exit(app),
             _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
@@ -209,6 +209,34 @@ fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     }
     builder.build(app)?;
     Ok(())
+}
+
+/// Set once the tray asked the page to save-then-exit, so repeated clicks do
+/// not arm another fallback timer.
+static EXIT_FALLBACK_ARMED: AtomicBool = AtomicBool::new(false);
+
+/// Tray "退出": ask the live pet page to run its unified save-then-quit path
+/// (it calls `quit_app` after saving) and force-exit after 4 s if the page is
+/// hidden, broken, or blocked. The frontend's `pet://exit-requested` listener
+/// is the primary path and is only registered inside Tauri (the browser
+/// fallback has no Tauri event API).
+fn request_pet_exit(app: &tauri::AppHandle) {
+    let Some(window) = app
+        .get_webview_window("main")
+        .or_else(|| app.get_webview_window("pet"))
+    else {
+        app.exit(0);
+        return;
+    };
+    if EXIT_FALLBACK_ARMED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = window.emit("pet://exit-requested", ());
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(4));
+        handle.exit(0);
+    });
 }
 
 /// Best-effort system tray: any failure is logged to stderr and startup
@@ -231,6 +259,298 @@ fn recall_pet_window(app: &tauri::AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+/// Close every window and terminate the process. The pet page calls this only
+/// after its own save-then-exit path succeeded; tray quit uses
+/// `request_pet_exit` above instead.
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+/// Open (or focus) the single independent content/settings window. The same
+/// `pet.html` entry serves it; the injected global makes main.ts boot only the
+/// content-hub/settings runtime (no pet, no autosave). A route is either
+/// `content` or `settings`.
+#[tauri::command]
+fn open_content_window(app: tauri::AppHandle, route: Option<String>) -> Result<(), String> {
+    let route = match route.as_deref() {
+        Some("settings") => "settings",
+        _ => "content",
+    };
+    if let Some(window) = app.get_webview_window("content") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        let _ = window.emit("content-window://navigate", route.to_string());
+        return Ok(());
+    }
+    let init = format!("window.__CONTENT_WINDOW_ROUTE__ = {route:?};");
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        "content",
+        tauri::WebviewUrl::App("pet.html".into()),
+    )
+    .title("内容与设置 · Desktop Games")
+    .inner_size(760.0, 560.0)
+    .resizable(true)
+    .decorations(true)
+    .initialization_script(init)
+    .build()
+    .map_err(|error| format!("open content window: {error}"))?;
+    let _ = window.show();
+    let _ = window.set_focus();
+    Ok(())
+}
+
+/// Move the pet window back to the bottom-right corner of its monitor.
+#[tauri::command]
+fn reset_pet_window(app: tauri::AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .or_else(|| app.get_webview_window("pet"))
+        .ok_or_else(|| "pet window not found".to_string())?;
+    place_bottom_right(&window);
+    Ok(())
+}
+
+/// TOS version/hash compiled into the host. They mirror
+/// `src/pet/consent/terms.ts` (`TOS_VERSION` / `TOS_HASH`); a mismatch makes
+/// `record_host_consent` reject the record and keeps the renderer gate in force.
+const HOST_TOS_VERSION: &str = "2026-11-20.1";
+const HOST_TOS_HASH: &str = "2b7f5016428f2cdb25b95209adc23564a971ff6e104937d36a920f71fd802aca";
+const HOST_CONSENT_FORMAT: &str = "famling.host-consent/1";
+const HOST_CONSENT_SCHEMA: u64 = 1;
+
+/// Process-local mirror of the renderer's TOS/TTS/ASR consent. The durable
+/// marker only records the full-TOS acceptance; TTS/ASR grants are per-session.
+#[derive(Clone, Default)]
+struct HostConsent {
+    accepted: bool,
+    persisted: bool,
+    tos_version: String,
+    tos_hash: String,
+    accepted_at: String,
+    tts_granted: bool,
+    asr_granted: bool,
+}
+
+struct HostConsentState {
+    inner: Mutex<HostConsent>,
+}
+
+fn is_consent_window(label: &str) -> bool {
+    matches!(label, "main" | "pet" | "content")
+}
+
+fn host_consent_marker_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("consent").join("host-consent.json"))
+}
+
+/// Read the durable marker at boot. Any malformed, mismatched or stale marker
+/// is treated as "not accepted" (fail closed).
+fn load_host_consent(app: &tauri::AppHandle) -> HostConsent {
+    let Some(path) = host_consent_marker_path(app) else {
+        return HostConsent::default();
+    };
+    let Ok(text) = fs::read_to_string(&path) else {
+        return HostConsent::default();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return HostConsent::default();
+    };
+    let accepted_at = value
+        .get("acceptedAt")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let valid = value.get("format").and_then(|v| v.as_str()) == Some(HOST_CONSENT_FORMAT)
+        && value.get("schema").and_then(|v| v.as_u64()) == Some(HOST_CONSENT_SCHEMA)
+        && value.get("tosVersion").and_then(|v| v.as_str()) == Some(HOST_TOS_VERSION)
+        && value.get("tosHash").and_then(|v| v.as_str()) == Some(HOST_TOS_HASH)
+        && !accepted_at.trim().is_empty()
+        && accepted_at.len() <= 64;
+    if !valid {
+        return HostConsent::default();
+    }
+    HostConsent {
+        accepted: true,
+        persisted: true,
+        tos_version: HOST_TOS_VERSION.to_string(),
+        tos_hash: HOST_TOS_HASH.to_string(),
+        accepted_at,
+        tts_granted: false,
+        asr_granted: false,
+    }
+}
+
+fn write_host_consent_marker(
+    app: &tauri::AppHandle,
+    tos_version: &str,
+    tos_hash: &str,
+    accepted_at: &str,
+) -> Result<(), String> {
+    let path = host_consent_marker_path(app)
+        .ok_or_else(|| "cannot resolve app data dir for host consent".to_string())?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    let body = serde_json::json!({
+        "format": HOST_CONSENT_FORMAT,
+        "schema": HOST_CONSENT_SCHEMA,
+        "tosVersion": tos_version,
+        "tosHash": tos_hash,
+        "acceptedAt": accepted_at,
+    });
+    fs::write(&tmp, body.to_string()).map_err(|error| format!("{}: {error}", tmp.display()))?;
+    replace_file(&tmp, &path).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+fn clear_host_consent_marker(app: &tauri::AppHandle) -> bool {
+    let Some(path) = host_consent_marker_path(app) else {
+        return true;
+    };
+    if path.exists() {
+        let _ = fs::remove_file(&path);
+    }
+    !path.exists()
+}
+
+/// Record a full-TOS acceptance. Returns `{ accepted, persistence, launched }`;
+/// `launched` is always null in the public pet-only host (no held game route).
+#[tauri::command]
+fn record_host_consent(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, HostConsentState>,
+    tos_version: String,
+    tos_hash: String,
+    accepted_at: String,
+    persist: Option<bool>,
+) -> Result<serde_json::Value, String> {
+    if !is_consent_window(window.label()) {
+        return Err("consent commands are only available to the pet/content windows".into());
+    }
+    if tos_version != HOST_TOS_VERSION || tos_hash != HOST_TOS_HASH {
+        return Err("TOS version/hash does not match this host build".into());
+    }
+    if accepted_at.trim().is_empty() || accepted_at.len() > 64 {
+        return Err("invalid acceptedAt".into());
+    }
+    let persist = persist.unwrap_or(true);
+    if persist {
+        write_host_consent_marker(&app, &tos_version, &tos_hash, &accepted_at)?;
+    } else if !clear_host_consent_marker(&app) {
+        return Err("cannot remove previous host consent marker".into());
+    }
+    let mut guard = state
+        .inner
+        .lock()
+        .map_err(|_| "host consent state poisoned".to_string())?;
+    *guard = HostConsent {
+        accepted: true,
+        persisted: persist,
+        tos_version,
+        tos_hash,
+        accepted_at,
+        tts_granted: false,
+        asr_granted: false,
+    };
+    Ok(serde_json::json!({
+        "accepted": true,
+        "persistence": if persist { "local" } else { "memory" },
+        "launched": serde_json::Value::Null,
+    }))
+}
+
+/// Withdraw the host TOS/voice consent and delete the durable marker. Returns
+/// whether the marker is verifiably gone; the renderer reports a failure as a
+/// residual data item instead of claiming success.
+#[tauri::command]
+fn revoke_host_consent(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    state: tauri::State<'_, HostConsentState>,
+) -> Result<bool, String> {
+    if !is_consent_window(window.label()) {
+        return Err("consent commands are only available to the pet/content windows".into());
+    }
+    let cleared = clear_host_consent_marker(&app);
+    let mut guard = state
+        .inner
+        .lock()
+        .map_err(|_| "host consent state poisoned".to_string())?;
+    *guard = HostConsent::default();
+    Ok(cleared)
+}
+
+/// Mirror a TTS/ASR declaration confirmation. Requires an accepted TOS in the
+/// same process; grants are per-session and never persisted.
+#[tauri::command]
+fn grant_host_voice_consent(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, HostConsentState>,
+    kind: String,
+) -> Result<bool, String> {
+    if !is_consent_window(window.label()) {
+        return Err("consent commands are only available to the pet/content windows".into());
+    }
+    if kind != "tts" && kind != "asr" {
+        return Err("unsupported voice consent kind".into());
+    }
+    let mut guard = state
+        .inner
+        .lock()
+        .map_err(|_| "host consent state poisoned".to_string())?;
+    if !guard.accepted {
+        return Err("TOS consent is required before voice consent".into());
+    }
+    if kind == "tts" {
+        guard.tts_granted = true;
+    } else {
+        guard.asr_granted = true;
+    }
+    Ok(true)
+}
+
+/// Read-only diagnostics for QA/tests; never grants anything.
+#[tauri::command]
+fn host_consent_status(state: tauri::State<'_, HostConsentState>) -> Result<serde_json::Value, String> {
+    let guard = state
+        .inner
+        .lock()
+        .map_err(|_| "host consent state poisoned".to_string())?;
+    Ok(serde_json::json!({
+        "accepted": guard.accepted,
+        "persisted": guard.persisted,
+        "tosVersion": guard.tos_version,
+        "tosHash": guard.tos_hash,
+        "ttsGranted": guard.tts_granted,
+        "asrGranted": guard.asr_granted,
+    }))
+}
+
+/// The content-market bridge is intentionally not implemented in the public
+/// pet-only host (no market server and no signed catalog). Registering the
+/// command lets callers receive a structured, stable error instead of an
+/// unknown-command rejection; it never performs network I/O.
+#[tauri::command]
+fn market_fetch(
+    url: String,
+    max_bytes: Option<u64>,
+    accept: Option<String>,
+) -> Result<serde_json::Value, serde_json::Value> {
+    let _ = (url, max_bytes, accept);
+    Err(serde_json::json!({
+        "code": "internal-error",
+        "message": "market_fetch is not available in the public pet-only host",
+        "retryable": false,
+    }))
 }
 
 /// Interactive rectangles (CSS px, viewport-relative) reported by the pet page.
@@ -591,8 +911,11 @@ fn main() {
     ensure_single_instance();
     tauri::Builder::default()
         .on_permission_request(|webview, kind| {
-            // PTT is only used by the pet window; keep every other webview on default.
-            if webview.label() == "pet" && matches!(kind, tauri::webview::PermissionKind::Microphone) {
+            // PTT is only used by the pet page. The installed build uses the
+            // `main` window for pet.html; `--game=pet` uses the `pet` label.
+            if matches!(webview.label(), "main" | "pet")
+                && matches!(kind, tauri::webview::PermissionKind::Microphone)
+            {
                 tauri::webview::PermissionResponse::Allow
             } else {
                 tauri::webview::PermissionResponse::Default
@@ -602,6 +925,9 @@ fn main() {
             app.manage(HitRegions {
                 regions: Mutex::new(Vec::new()),
                 ready: AtomicBool::new(false),
+            });
+            app.manage(HostConsentState {
+                inner: Mutex::new(load_host_consent(app.handle())),
             });
             start_pet_hit_test_loop(app.handle().clone());
             // Optional, fail-soft: tray icon + "显示/召回" / "退出" menu.
@@ -760,7 +1086,15 @@ fn main() {
             is_fullscreen,
             report_bench,
             steam_status,
-            set_pet_hit_regions
+            set_pet_hit_regions,
+            quit_app,
+            open_content_window,
+            reset_pet_window,
+            record_host_consent,
+            revoke_host_consent,
+            grant_host_voice_consent,
+            host_consent_status,
+            market_fetch
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Tauri host");
