@@ -14,9 +14,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.16'
           cache: npm
@@ -38,7 +38,7 @@ jobs:
           npm run validate:character -- public/characters/pet-cat --strict
           npm run validate:character -- public/characters/pet-dog --strict
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Install Tauri CLI (pin the native optional dependency)
         run: |
@@ -129,7 +129,7 @@ jobs:
           Get-ChildItem $out | Select-Object Name,Length | Format-Table -AutoSize | Out-String -Width 200
 
       - name: Upload unsigned Windows build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: famling-pet-windows-unsigned
           path: |
@@ -137,7 +137,7 @@ jobs:
             app/tauri/src-tauri/target/release/*.exe
 
       - name: Upload release files + checksums
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: famling-pet-release-files
           path: out/release/**
